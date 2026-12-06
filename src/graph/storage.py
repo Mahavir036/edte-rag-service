@@ -3,23 +3,21 @@ from neo4j import Driver
 
 class GraphStorage:
     """Store documents and chunks in Neo4j."""
+
     def __init__(self, driver: Driver) -> None:
         self.driver = driver
-
-
 
     def create_document(
         self,
         urn: str,
         title: str,
         uri: str,
-     ) -> None:
+    ) -> None:
         query = """
         MERGE (d:Document {urn: $urn})
         SET d.title = $title,
             d.uri = $uri
         """
-
 
         with self.driver.session() as session:
             session.run(
@@ -29,14 +27,13 @@ class GraphStorage:
                 uri=uri,
             )
 
-   
     def create_chunk(
         self,
         urn: str,
         text: str,
         chunk_index: int,
         document_urn: str,
-    )   -> None:
+    ) -> None:
         query = """
         MATCH (d:Document {urn: $document_urn})
         MERGE (c:DocumentChunk {urn: $urn})
@@ -52,4 +49,34 @@ class GraphStorage:
                 text=text,
                 chunk_index=chunk_index,
                 document_urn=document_urn,
+            )
+
+    def create_entity_reference(
+        self,
+        chunk_urn: str,
+        entity_urn: str,
+        entity_type: str,
+    ) -> None:
+        """ Create an entity and link it to a document chunk."""
+
+        labels = {
+            "systems": "System",
+            "resources": "Resource",
+            "roles": "Role"
+        }
+        if entity_type not in labels:
+            raise ValueError(f"Unsupported entity type : {entity_type}")
+        label = labels[entity_type]
+
+        query = f"""MATCH (c:DocumentChunk {{urn:$chunk_urn}})
+       MERGE (e:{label} {{urn : $entity_urn}})
+       MERGE (c)-[:REFERENCES]->(e)
+        """
+
+        with self.driver.session() as session:
+            session.run(
+                query,
+                chunk_urn=chunk_urn,
+                entity_urn=entity_urn,
+
             )
