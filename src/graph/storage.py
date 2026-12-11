@@ -33,14 +33,16 @@ class GraphStorage:
         text: str,
         chunk_index: int,
         document_urn: str,
+        embedding: list[float] | None = None,
     ) -> None:
-        query = """
-        MATCH (d:Document {urn: $document_urn})
-        MERGE (c:DocumentChunk {urn: $urn})
-        SET c.text = $text,
-            c.chunk_index = $chunk_index
-        MERGE (d)-[:CONTAINS]->(c)
-        """
+        """Store a document chunk and its embedding in Neo4j."""
+
+        query = """MATCH (d:Document {urn: $document_urn})
+           MERGE (c:DocumentChunk {urn: $urn})
+           SET c.text = $text,
+            c.chunk_index = $chunk_index,
+            c.embedding = $embedding
+           MERGE (d)-[:CONTAINS]->(c)"""
 
         with self.driver.session() as session:
             session.run(
@@ -49,7 +51,7 @@ class GraphStorage:
                 text=text,
                 chunk_index=chunk_index,
                 document_urn=document_urn,
-            )
+                embedding=embedding, )
 
     def create_entity_reference(
         self,
