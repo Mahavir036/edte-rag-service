@@ -82,3 +82,54 @@ class GraphStorage:
                 entity_urn=entity_urn,
 
             )
+
+    def search_similar_chunks(
+        self,
+        embedding: list[float],
+        top_k: int = 3,
+    ) -> list[dict[str, object]]:
+        """Find the most similar document chunks using vector search"""
+
+        query = """ CALL db.index.vector.queryNodes(
+          'document_chunk_embedding_index', $top_k, $embedding 
+          )
+           YIELD node,score
+            RETURN 
+           node.urn AS chunk_urn,
+            node.text AS text,
+            score 
+            ORDER BY score DESC
+          """
+
+        with self.driver.session() as session:
+            result = session.run(
+                query,
+                top_k=top_k,
+                embedding=embedding
+            )
+            return result.data()
+
+    def expand_graph_context(
+            self,
+            chunk_urn: str
+    ) -> list[dict[str, object]]:
+        """Retrieve related actors within two graph hops."""
+
+        query = """MATCH (c:DocumentChunk{urn:$chunk_urn})
+         -[:REFERENCES]->(entity) OPTIONAL MATCH path =
+         (entity)-[*1..2]-(actor:Actor) with
+         entity ,
+         collect(DISTINCT actor.urn) AS related_actors, 
+         collect(DISTINCT[ r IN relationships(path) | type (r)])
+         AS connection_types RETURN
+         entity.urn AS entity_urn,
+         related_actors,
+         connection_types AS connection_type 
+             """
+
+        with self.driver.session() as session:
+            result = session.run(
+                query,
+                chunk_urn=chunk_urn,
+            )
+            return result.data()

@@ -30,6 +30,15 @@ SCHEMA_QUERIES: tuple[str, ...] = (
     ("CREATE INDEX process_step_timestamp_index IF NOT EXISTS "
         "FOR (p:ProcessStep) ON (p.timestamp)"),
 
+    (
+        "CREATE VECTOR INDEX document_chunk_embedding_index IF NOT EXISTS "
+        "FOR (c:DocumentChunk) ON (c.embedding) "
+        "OPTIONS{indexConfig: {"
+        "`vector.dimensions`: 384, "
+        "`vector.similarity_function`:'cosine'"
+        "}}"
+    ),    
+
 )
 
 
