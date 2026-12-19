@@ -111,16 +111,20 @@ class GraphStorage:
 
     def expand_graph_context(
             self,
-            chunk_urn: str
+            chunk_urn: str,
+            max_hops: int = 2,
     ) -> list[dict[str, object]]:
-        """Retrieve related actors within two graph hops."""
+        """Retrieve related actors within the specified graph hops."""
 
-        query = """MATCH (c:DocumentChunk{urn:$chunk_urn})
+        if max_hops not in (1, 2):
+            raise ValueError("max_hops must be 1 or 2")
+
+        query = f"""MATCH (c:DocumentChunk {{urn: $chunk_urn}})
          -[:REFERENCES]->(entity) OPTIONAL MATCH path =
-         (entity)-[*1..2]-(actor:Actor) with
+         (entity)-[*1..{max_hops}]-(actor:Actor) WITH
          entity ,
          collect(DISTINCT actor.urn) AS related_actors, 
-         collect(DISTINCT[ r IN relationships(path) | type (r)])
+         collect(DISTINCT[r IN relationships(path) | type (r)])
          AS connection_types RETURN
          entity.urn AS entity_urn,
          related_actors,

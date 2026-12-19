@@ -34,6 +34,7 @@ def test_rag_pipeline_query():
     result = pipeline.query(
         question="What is a knowledge graph?",
         top_k=3,
+        expand_graph_hops=1,
     )
 
     assert result["answer"] == (
@@ -44,6 +45,7 @@ def test_rag_pipeline_query():
     pipeline.retrieval_service.retrieve.assert_called_once_with(
         question="What is a knowledge graph?",
         top_k=3,
+        expand_graph_hops=1,
     )
 
     llm_service.generate_answer.assert_called_once_with(

@@ -23,12 +23,14 @@ class RAGPipeline:
         self,
         question: str,
         top_k: int = 3,
+        expand_graph_hops: int = 1,
     ) -> dict[str, object]:
         """Retrieve relevant context and generate an answer."""
 
         retrieved_context = self.retrieval_service.retrieve(
             question=question,
             top_k=top_k,
+            expand_graph_hops=expand_graph_hops,
         )
 
         answer = self.llm_service.generate_answer(

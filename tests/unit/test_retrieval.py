@@ -47,7 +47,7 @@ def test_hybrid_retrieval():
 
     storage.expand_graph_context.assert_called_once_with(
         chunk_urn="urn:chunk:test:1",
-
+        max_hops=1,
     )
 
     assert len(results) == 1

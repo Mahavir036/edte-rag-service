@@ -136,31 +136,6 @@ def test_search_similar_chunks():
     assert session.run.call_args.kwargs["embedding"] == [0.1, 0.2, 0.3]
 
 
-def expand_graph_context(
-    self,
-    chunk_urn: str,
-) -> list[dict[str, object]]:
-    """Retrieve related actors within two graph hops."""
-
-    query = """MATCH (c:DocumentChunk {urn:$chunk_urn})
-    -[:REFERENCES]->(entity)
-    OPTIONAL MATCH path = (entity)-[*1...2]-(actor:Actor)
-    WITH entity , collect (DISTINCT actor.urn) AS related_actors,
-    collect(DISTINCT [r IN relationships (path) | type (r)])
-    AS connection_types RETURN 
-    entity.urm AS entity_urn ,
-    related_actors ,
-    connection_type AS connection_type
-    """
-
-    with self.driver.session() as session:
-        result = session.run(
-            query,
-            chunk_urn=chunk_urn,
-        )
-        return result.data()
-
-
 def test_expand_graph_context():
     storage, session = setup_storage()
 
@@ -174,6 +149,7 @@ def test_expand_graph_context():
 
     results = storage.expand_graph_context(
         chunk_urn="urn:chunk:test:1",
+        max_hops=2,
     )
 
     assert results == expected_results
@@ -181,8 +157,7 @@ def test_expand_graph_context():
 
     query = session.run.call_args.args[0]
     assert "OPTIONAL MATCH" in query
+    assert "[*1..2]" in query
     assert "Actor" in query
 
-    assert (
-        session.run.call_args.kwargs["chunk_urn"] == "urn:chunk:test:1"
-    )
+    assert session.run.call_args.kwargs["chunk_urn"] == "urn:chunk:test:1"

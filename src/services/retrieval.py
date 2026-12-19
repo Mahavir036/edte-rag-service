@@ -3,7 +3,7 @@ from src.services.embedding import EmbeddingService
 
 
 class HybridRetrievalService:
-    """Retrieve relevant chunks using vector search and graph expansion."""
+    """Retrieve relevant chunks using vector search and graph expand."""
 
     def __init__(
         self,
@@ -17,8 +17,12 @@ class HybridRetrievalService:
         self,
         question: str,
         top_k: int = 3,
+        expand_graph_hops: int = 1,
     ) -> list[dict[str, object]]:
         """Retrieve relevant chunks and their graph context."""
+
+        if expand_graph_hops not in (1, 2):
+            raise ValueError("expand_graph_hops must be 1 or 2")
 
         question_embedding = self.embedding_service.embed_text(question)
 
@@ -37,6 +41,7 @@ class HybridRetrievalService:
 
             graph_context = self.storage.expand_graph_context(
                 chunk_urn=chunk_urn,
+                max_hops=expand_graph_hops,
             )
 
             results.append({
