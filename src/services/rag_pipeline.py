@@ -37,8 +37,19 @@ class RAGPipeline:
             question=question,
             retrieved_context=retrieved_context,
         )
+        graph_context = []
+        seen_entities = set()
+
+        for item in retrieved_context:
+            for entity in item.get("graph_context", []):
+                entity_urn = entity.get("entity_urn")
+
+                if entity_urn not in seen_entities:
+                    graph_context.append(entity)
+                    seen_entities.add(entity_urn)
 
         return {
             "answer": answer,
             "sources": retrieved_context,
+            "graph_context": graph_context,
         }
