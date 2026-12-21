@@ -4,6 +4,7 @@ from tempfile import NamedTemporaryFile
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from src.graph.database import get_driver, initialize_schema
@@ -44,10 +45,8 @@ class QueryRequest(BaseModel):
 
 @app.get("/")
 def home():
-    return {
-        "message": "Semantic GraphRAG Engine is running!",
-        "status": "success",
-    }
+    html_path = Path(__file__).resolve().parent.parent / "ui" / "index.html"
+    return FileResponse(html_path)
 
 
 @app.get("/health")

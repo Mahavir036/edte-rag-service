@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semantic GraphRAG Engine</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+            color: #1f2937;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 24px;
+            text-align: center;
+        }
+
+        main {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        input {
+            padding: 10px;
+            width: 100px;
+            margin: 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .result {
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+
+        .item {
+            padding: 12px;
+            margin: 10px 0;
+            background: #f9fafb;
+            border-left: 4px solid #2563eb;
+            border-radius: 4px;
+            overflow-wrap: anywhere;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #status {
+            margin-top: 12px;
+            color: #475569;
+        }
+
+        h2 {
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Semantic GraphRAG Engine</h1>
+        <p>Knowledge Graph Retrieval and Question Answering</p>
+    </header>
+
+    <main>
+        <section class="card">
+            <h2>Ask a Question</h2>
+
+            <textarea id="question" placeholder="Ask a question about your documents..."></textarea>
+
+            <div>
+                <label>Top K:</label>
+                <input id="topK" type="number" value="3" min="1">
+
+                <label>Graph Hops:</label>
+                <input id="hops" type="number" value="1" min="1" max="2">
+
+            </div>
+
+            <button onclick="askQuestion()">Ask Question</button>
+            <p id="status"></p>
+        </section>
+
+        <section id="answerSection" class="card hidden">
+            <h2>Generated Answer</h2>
+            <div id="answer" class="result"></div>
+        </section>
+
+        <section id="sourcesSection" class="card hidden">
+            <h2>Source documents</h2>
+            <div id="sources"></div>
+        </section>
+
+        <section id="graphSection" class="card hidden">
+            <h2>Graph Context</h2>
+            <div id="graph"></div>
+        </section>
+
+
+    </main>
+
+    <script>
+        async function askQuestion() {
+            const question = document.getElementById("question").value.trim();
+            const topK = Number(document.getElementById("topK").value);
+            const hops = Number(document.getElementById("hops").value);
+            const status = document.getElementById("status");
+
+            if (!question) {
+                status.textContent = "please enter a question.";
+                return;
+            }
+
+            if (!Number.isInteger(topK) || topK < 1 ||
+                !Number.isInteger(hops) || hops < 1 || hops > 2) {
+                status.textContent = "Enter valid Top K and graph hops(1 or 2).";
+                return;
+            }
+
+            status.textContent = "Processing your question...";
+
+            try {
+                const response = await fetch("/api/v1/rag/query", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        top_k: topK,
+                        expand_graph_hops: hops
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Request failed.");
+                }
+
+                document.getElementById("answer").textContent =
+                    data.answer || "No answer generated.";
+
+                document.getElementById("answerSection").classList.remove("hidden");
+
+                const sources = document.getElementById("sources");
+                sources.replaceChildren();
+
+                (data.sources || []).forEach(source => {
+                    const item
+                        = document.createElement("div");
+                    item.className = "item";
+
+                    const title = document.createElement("strong");
+                    title.textContent = source.chunk_urn || "unknown chunk";
+
+                    const snippet = document.createElement("p");
+                    snippet.textContent = source.text_snippet ||
+                        source.text || "No source text available.";
+
+                    const score = document.createElement("p");
+                    score.textContent = "similarity score:" + source.score;
+
+                    item.append(title, snippet, score);
+                    sources.appendChild(item);
+                });
+
+                document.getElementById("sourcesSection").classList.remove("hidden");
+
+                const graph = document.getElementById("graph");
+                graph.replaceChildren();
+
+                (data.graph_context || []).forEach(entity => {
+                    const item = document.createElement("div");
+                    item.className = "item";
+
+                    const title = document.createElement("strong");
+                    title.textContent = entity.entity_urn || "unknown entity";
+
+                    const details = document.createElement("p");
+                    details.textContent = "connection types:" + JSON.stringify(entity.connection_type || []) +
+                        "\nRelated actors:" + JSON.stringify(entity.related_actors || []) +
+                        "\nRelated process steps:" + JSON.stringify(entity.related_process_steps || []);
+
+                    item.append(title, details);
+                    graph.appendChild(item);
+                })
+
+                document.getElementById("graphSection").classList.remove("hidden");
+
+                status.textContent = "Question answered successfully.";
+
+
+            } catch (error) {
+                status.textContent = "Error:" + error.message;
+            }
+        }
+
+    </script>
+
+</body>
+
+</html>
