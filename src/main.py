@@ -119,7 +119,12 @@ def query(request: QueryRequest):
 
         return {
             "answer": result["answer"],
-            "sources": result["sources"],
+            "sources": [
+                {**source, "text_snippet": source.get("text", "")[:300],
+                 }
+                for source in result["sources"]
+            ],
+
             "graph_context": [
                 graph_item
                 for source in result["sources"]
