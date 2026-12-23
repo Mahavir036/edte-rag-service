@@ -1,4 +1,8 @@
+from typing import cast
+
+import numpy as np
 from fastembed import TextEmbedding
+from numpy.typing import NDArray
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
@@ -12,7 +16,9 @@ class EmbeddingService:
     def embed_text(self, text: str) -> list[float]:
         """Generate an embedding for a single text."""
         embeddings = self.model.embed([text])
-        return next(embeddings).tolist()
+        embedding = next(iter(embeddings))
+        values = cast(NDArray[np.float32], embedding)
+        return cast(list[float], values.tolist())
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for multiple texts."""
@@ -20,6 +26,8 @@ class EmbeddingService:
             return []
 
         return [
-            embedding.tolist()
+            cast(list[float], cast(NDArray[np.float32],
+                                   embedding).tolist(),
+                 )
             for embedding in self.model.embed(texts)
         ]

@@ -1,7 +1,8 @@
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -16,7 +17,7 @@ from src.services.rag_pipeline import RAGPipeline
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     driver = get_driver()
 
     app.state.driver = driver
@@ -28,6 +29,7 @@ async def lifespan(app: FastAPI):
     yield
 
     driver.close()
+
 
 app = FastAPI(
     title="Semantic GraphRAG Engine",
@@ -44,18 +46,20 @@ class QueryRequest(BaseModel):
 
 
 @app.get("/")
-def home():
+def home() -> FileResponse:
     html_path = Path(__file__).resolve().parent.parent / "ui" / "index.html"
     return FileResponse(html_path)
 
 
 @app.get("/health")
-def health_check():
+def health_check() -> dict[str, str]:
     return {"status": "healthy"}
 
 
 @app.post("/api/v1/rag/ingest")
-async def ingest(file: Annotated[UploadFile, File()]):
+async def ingest(
+    file: Annotated[UploadFile, File()],
+) -> dict[str, object]:
     filename = file.filename or ""
 
     if Path(filename).suffix.lower() not in {".pdf", ".md"}:
@@ -85,7 +89,6 @@ async def ingest(file: Annotated[UploadFile, File()]):
                 file_path=temp_path,
                 storage=app.state.storage,
             )
-
         finally:
             temp_path.unlink(missing_ok=True)
 
@@ -103,7 +106,7 @@ async def ingest(file: Annotated[UploadFile, File()]):
 
 
 @app.post("/api/v1/rag/query")
-def query(request: QueryRequest):
+def query(request: QueryRequest) -> dict[str, object]:
     try:
         pipeline = RAGPipeline(
             storage=app.state.storage,
@@ -114,22 +117,40 @@ def query(request: QueryRequest):
         result = pipeline.query(
             question=request.question,
             top_k=request.top_k,
-            expand_graph_hops=request.expand_graph_hops
+            expand_graph_hops=request.expand_graph_hops,
         )
+
+        sources = cast(
+            list[dict[str, object]],
+            result["sources"],
+        )
+
+        formatted_sources = []
+
+        for source in sources:
+            text = source.get("text", "")
+            text_snippet = text[:300] if isinstance(text, str) else ""
+
+            formatted_sources.append(
+                {
+                    **source,
+                    "text_snippet": text_snippet,
+                }
+            )
+
+        graph_context: list[dict[str, object]] = []
+
+        for source in sources:
+            items = cast(
+                list[dict[str, object]],
+                source.get("graph_context", []),
+            )
+            graph_context.extend(items)
 
         return {
             "answer": result["answer"],
-            "sources": [
-                {**source, "text_snippet": source.get("text", "")[:300],
-                 }
-                for source in result["sources"]
-            ],
-
-            "graph_context": [
-                graph_item
-                for source in result["sources"]
-                for graph_item in source.get("graph_context", [])
-            ],
+            "sources": formatted_sources,
+            "graph_context": graph_context,
         }
 
     except Exception as exc:

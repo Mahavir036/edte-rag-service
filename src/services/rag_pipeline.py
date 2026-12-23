@@ -1,3 +1,5 @@
+from typing import cast
+
 from src.graph.storage import GraphStorage
 from src.services.embedding import EmbeddingService
 from src.services.llm import LLMService
@@ -37,17 +39,21 @@ class RAGPipeline:
             question=question,
             retrieved_context=retrieved_context,
         )
-        graph_context = []
-        seen_entities = set()
+        graph_context: list[dict[str, object]] = []
+        seen_entities: set[str] = set()
 
         for item in retrieved_context:
-            for entity in item.get("graph_context", []):
+            entities = cast(
+                list[dict[str, object]],
+                item.get("graph_context", []),
+            )
+
+            for entity in entities:
                 entity_urn = entity.get("entity_urn")
 
-                if entity_urn not in seen_entities:
+                if isinstance(entity_urn, str) and entity_urn not in seen_entities:
                     graph_context.append(entity)
                     seen_entities.add(entity_urn)
-
         return {
             "answer": answer,
             "sources": retrieved_context,
