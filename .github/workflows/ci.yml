@@ -26,7 +26,7 @@ jobs:
           pip install pytest pytest-asyncio pytest-cov ruff mypy
 
       - name: Run tests
-        run: pytest -q
+  run: python -m pytest -q
 
       - name: Check code quality
         run: ruff check .
